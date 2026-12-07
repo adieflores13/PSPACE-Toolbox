@@ -2,7 +2,8 @@
   "expo": {
     "name": "PSPACE Toolbox",
     "slug": "pspace-toolbox",
-    "icon": "./assets/logo.png",
+    "version": "1.0.0",
+    "icon": "./assets/app-icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/logo.png",
@@ -10,9 +11,9 @@
       "backgroundColor": "#FFFFFF"
     },
     "android": {
-      "icon": "./assets/logo.png",
+      "icon": "./assets/app-icon.png",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/logo.png",
+        "foregroundImage": "./assets/app-icon-foreground.png",
         "backgroundColor": "#FFFFFF"
       },
       "splash": {
@@ -20,7 +21,7 @@
         "resizeMode": "contain",
         "backgroundColor": "#FFFFFF"
       },
-      "package": "com.adieflores.pspacetoolbox"
+      "package": "com.pspacetoolbox"
     },
     "extra": {
       "eas": {
