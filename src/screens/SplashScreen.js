@@ -1,13 +1,15 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Image, StyleSheet, Animated, Easing, AccessibilityInfo, useWindowDimensions } from 'react-native';
+import { View, Image, StyleSheet, Animated, Easing, AccessibilityInfo } from 'react-native';
+
+// Must equal `imageWidth` of the expo-splash-screen plugin in app.json, so the
+// logo sits exactly where the native splash drew it and the hand-off is seamless.
+const LOGO_SIZE = 200;
 
 // Brief branded hand-off from the native splash (same white ground, same logo),
 // then straight to the toolbox. Reduce Motion skips the movement.
 export default function SplashScreen({ onFinish }) {
   const opacity = useRef(new Animated.Value(1)).current;
   const scale = useRef(new Animated.Value(1)).current;
-  const { width } = useWindowDimensions();
-  const size = Math.min(width * 0.8, 340);
 
   useEffect(() => {
     let cancelled = false;
@@ -32,8 +34,8 @@ export default function SplashScreen({ onFinish }) {
     <View style={styles.container}>
       <Animated.View style={{ opacity, transform: [{ scale }] }}>
         <Image
-          source={require('../../assets/logo.png')}
-          style={{ width: size, height: size * 1.43 }}
+          source={require('../../assets/splash-logo.png')}
+          style={{ width: LOGO_SIZE, height: LOGO_SIZE }}
           resizeMode="contain"
           accessibilityLabel="PSPACE Toolbox"
         />
