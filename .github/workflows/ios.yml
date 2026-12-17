@@ -3,6 +3,7 @@ name: iOS 27 archive
 on:
   push:
     branches: [codex/ios-sdk-27]
+    paths-ignore: [.github/workflows/screenshots.yml, .github/workflows/ios.yml]
   workflow_dispatch:
 
 permissions:

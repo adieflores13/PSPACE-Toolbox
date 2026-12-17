@@ -1,0 +1,107 @@
+name: iPhone store screenshots
+
+on:
+  push:
+    branches: [codex/ios-sdk-27]
+    paths: [.github/workflows/screenshots.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: xcode-27
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      COCOAPODS_DISABLE_STATS: "true"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22.19.0
+          package-manager-cache: false
+      - name: Prepare iPhone and app
+        run: |
+          xcrun simctl list devices available
+          phone=$(xcrun simctl list devices available -j | node -e '
+            const devices = Object.entries(JSON.parse(require("fs").readFileSync(0)).devices)
+              .filter(([k]) => k.includes("iOS-27-")).sort().reverse().flatMap(([, v]) => v);
+            const phone = devices.find(d => d.name === "iPhone 17 Pro") ||
+              devices.find(d => ["iPhone 17", "iPhone 16 Pro", "iPhone 16"].includes(d.name));
+            if (!phone) throw Error("No medium iPhone simulator");
+            console.log(phone.udid);')
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+          xcrun simctl boot "$phone"
+          npm ci --no-audit --no-fund
+          npx expo prebuild --platform ios --no-install
+          pod install --project-directory=ios
+      - name: Set example inputs for this simulator run only
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          function replace(file, from, to) {
+            const contents = fs.readFileSync(file, 'utf8');
+            if (!contents.includes(from)) throw Error('Check the screenshot fixture in ' + file);
+            fs.writeFileSync(file, contents.replace(from, () => to));
+          }
+          // App, calculations, styles and navigation are the real screens. Start
+          // each screen with input values so a keyboard never covers the result.
+          const inputs = {
+            WindComponent: {runway:'27', wind:'240/18'},
+            WindCorrectedHeadings: {track:'090', tas:'110', wind:'340/20'},
+            AltitudesHeights: {indicatedAlt:'5500', qnh:'1010', oat:'18', elevation:'850'},
+            AirSpeeds: {ias:'120', altitude:'6500', oat:'10', heading:'090', windDirection:'240', windSpeed:'18'},
+            ClimbDescent: {groundSpeed:'95'},
+            UnitConversions: {value:'125'}
+          };
+          for (const [screen, values] of Object.entries(inputs)) {
+            for (const [key, value] of Object.entries(values)) {
+              const variable = '['+key+', set'+key[0].toUpperCase()+key.slice(1)+'] = useState(';
+              replace('src/screens/'+screen+'Screen.js', variable+"''", variable+JSON.stringify(value));
+            }
+          }
+          replace('src/screens/AirSpeedsScreen.js', 'setIncludeWind] = useState(false)', 'setIncludeWind] = useState(true)');
+          replace('src/screens/ClimbDescentScreen.js', "useState({ field: null, text: '' })", "useState({ field: 'deg', text: '3.00' })");
+          replace('App.js', "import { Platform }", "import { Platform, Settings }");
+          replace('App.js', 'const t = useTheme();', 'const t = useTheme(); const nav = React.useRef(null);');
+          replace('App.js', '<NavigationContainer theme={navTheme}>', `<NavigationContainer theme={navTheme} ref={nav} onReady={() => {
+            const screen = Settings.get('StoreScreen');
+            if (screen && screen !== 'MainMenu') setTimeout(() => nav.current.navigate(screen), 400);
+          }}>`);
+          NODE
+      - name: Build release for Simulator
+        env:
+          NODE_ENV: production
+        run: |
+          xcodebuild -quiet -workspace ios/PSPACEToolbox.xcworkspace \
+            -scheme PSPACEToolbox -configuration Release -destination "id=$PHONE" \
+            -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO build
+          xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl install "$PHONE" "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/PSPACEToolbox.app"
+      - name: Capture the running app at native resolution
+        run: |
+          mkdir -p "$RUNNER_TEMP/screens"
+          xcrun simctl status_bar "$PHONE" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularMode active --cellularBars 4
+          for style in light dark; do
+            xcrun simctl ui "$PHONE" appearance "$style"
+            for route in MainMenu WindComponent WindCorrectedHeadings AltitudesHeights AirSpeeds ClimbDescent UnitConversions; do
+              xcrun simctl launch --terminate-running-process "$PHONE" com.pspacetoolbox -StoreScreen "$route"
+              sleep 6
+              shot="$RUNNER_TEMP/screens/$style-$route.jpg"
+              xcrun simctl io "$PHONE" screenshot --type=jpeg "$shot"
+              sips -g pixelWidth -g pixelHeight "$shot"
+            done
+          done
+          cd "$RUNNER_TEMP/screens"
+          shasum -a 256 *.jpg
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: iphone-screenshots
+          path: ${{ runner.temp }}/screens/*.jpg
+          if-no-files-found: error
+          retention-days: 1
