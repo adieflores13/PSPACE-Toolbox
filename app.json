@@ -16,6 +16,10 @@
         }
       ]
     ],
+    "ios": {
+      "bundleIdentifier": "com.pspacetoolbox",
+      "buildNumber": "2"
+    },
     "android": {
       "icon": "./assets/app-icon.png",
       "adaptiveIcon": {

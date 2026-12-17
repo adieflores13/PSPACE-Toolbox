@@ -221,13 +221,13 @@ export function useHeaderReset(navigation, onReset, enabled) {
   }, [navigation, enabled]);
 }
 
-export function NavRow({ icon, title, subtitle, onPress }) {
+export function NavRow({ icon, title, subtitle, onPress, external = false }) {
   const t = useTheme();
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.navRow, pressed && { backgroundColor: t.surfacePressed }]}
-      accessibilityRole="button"
+      accessibilityRole={external ? 'link' : 'button'}
       accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
     >
       <View style={[styles.tile, { backgroundColor: t.tile }]}>
@@ -237,7 +237,7 @@ export function NavRow({ icon, title, subtitle, onPress }) {
         <Text style={[type.body, { color: t.label }]} numberOfLines={1}>{title}</Text>
         {subtitle ? <Text style={[type.footnote, { color: t.secondaryLabel }]} numberOfLines={1}>{subtitle}</Text> : null}
       </View>
-      <Ionicons name="chevron-forward" size={18} color={t.tertiaryLabel} />
+      <Ionicons name={external ? 'open-outline' : 'chevron-forward'} size={18} color={t.tertiaryLabel} />
     </Pressable>
   );
 }

@@ -1,0 +1,67 @@
+name: iOS 27 archive
+
+on:
+  push:
+    branches: [codex/ios-sdk-27]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    runs-on: xcode-27
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      COCOAPODS_DISABLE_STATS: "true"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22.19.0
+          package-manager-cache: false
+      - name: Verify iOS SDK
+        run: |
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $sdk"
+          test "${sdk%%.*}" -ge 27
+      - name: Generate the native project
+        run: |
+          npm ci --no-audit --no-fund
+          npx expo install --check
+          npx expo prebuild --platform ios --no-install
+          pod install --project-directory=ios
+      - name: Archive for device without signing
+        env:
+          NODE_ENV: production
+        run: |
+          xcodebuild -quiet -workspace ios/PSPACEToolbox.xcworkspace \
+            -scheme PSPACEToolbox -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/PSPACEToolbox.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+      - name: Verify the archive and preserve framework links
+        run: |
+          archive="$RUNNER_TEMP/PSPACEToolbox.xcarchive"
+          app="$archive/Products/Applications/PSPACEToolbox.app"
+          plist="$app/Info.plist"
+          sdk=$(plutil -extract DTPlatformVersion raw "$plist")
+          test "${sdk%%.*}" -ge 27
+          test "$(plutil -extract CFBundleIdentifier raw "$plist")" = com.pspacetoolbox
+          test "$(plutil -extract CFBundleVersion raw "$plist")" = "$(node -p 'require("./app.json").expo.ios.buildNumber')"
+          plutil -extract UIApplicationSceneManifest xml1 -o - "$plist"
+          test -s "$app/main.jsbundle"
+          ditto -c -k --keepParent "$archive" "$RUNNER_TEMP/PSPACEToolbox.zip"
+          shasum -a 256 "$RUNNER_TEMP/PSPACEToolbox.zip"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ios-unsigned
+          path: ${{ runner.temp }}/PSPACEToolbox.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

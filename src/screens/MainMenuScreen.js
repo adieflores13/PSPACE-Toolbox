@@ -1,5 +1,16 @@
 import React from 'react';
+import { Alert, Linking } from 'react-native';
 import { Screen, Section, NavRow } from '../components/ui';
+
+const PRIVACY_POLICY_URL = 'https://pspace.app/toolbox/privacy';
+
+async function openPrivacyPolicy() {
+  try {
+    await Linking.openURL(PRIVACY_POLICY_URL);
+  } catch {
+    Alert.alert('Unable to open privacy policy', `Visit ${PRIVACY_POLICY_URL} in your browser.`);
+  }
+}
 
 // Most-used tools first; the rest in a second group. No extra copy.
 const GROUPS = [
@@ -26,7 +37,9 @@ export default function MainMenuScreen({ navigation }) {
           ))}
         </Section>
       ))}
-
+      <Section>
+        <NavRow icon="shield-lock-outline" title="Privacy Policy" external onPress={openPrivacyPolicy} />
+      </Section>
     </Screen>
   );
 }
